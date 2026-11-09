@@ -98,14 +98,14 @@ sections 1 to 4 add nothing Y does not say.
 
 ## The other contracts
 
-Each owner writes its file at this directory's path. Of these, only lane 3's
-`render-commit.md` is in:
+Each owner writes its file at this directory's path. Of these, lane 3's
+`render-commit.md` and lane 4's `pending-record.md` are in:
 
 | File | Owner | Task |
 | --- | --- | --- |
 | `exit-codes.md` | lane 1, for the `lanes-index` rows | T102 |
 | `config.md` | lane 1 | T102 |
-| `pending-record.md` | lane 4 (R34) | T412 |
+| `pending-record.md` | lane 4 (R34); in with T412's spec change, at draft 2, with lane 3's rulings on T412's G1 to G13 | T412 |
 | `bind-record.md` | lane 5 (R50) | T501 |
 | `socket-api.md` | lane 5 (R50) | T511 |
 | `render-commit.md` | lane 3; in at phase B, from Y (above) | T344 |
