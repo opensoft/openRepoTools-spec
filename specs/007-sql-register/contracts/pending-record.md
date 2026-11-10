@@ -251,7 +251,7 @@ A host with neither `sha256sum` nor `shasum` cannot make the digest, and is refu
 | `write_id` | the record's write id, which is also the file's name |
 | `seq` | the seq the write committed at |
 | `tail` | the record's `tail` value: `done <s> <rc> <utc>` or `sent <s> <utc>`, or `owed <utc>` where the tail was named as owed [Y, Y:5181, Y:5340] |
-| `pid`, `host`, `container` | the run's, as in its claim |
+| `pid`, `host`, `container` | the record's, as in its claim |
 | `utc` | when the mark was written, on this host's clock |
 
 - **It is keyed by write id,** not by digest, so a plain rerun never meets it, and a new identical intent still writes anew [Y, Y:5182].
