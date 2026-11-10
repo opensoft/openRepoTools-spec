@@ -125,7 +125,7 @@
 - **Only its owner** writes it, the run in the highest claim (§4) [Y, Y:5190]. A run whose own claim is no longer the highest writes nothing [L4, from Y:5185's definition of the owner].
 - **First written** after the first snapshot, which supplies the generation, and before the first commit call [Y, Y:5192]. Its claim was taken before that snapshot [B, T412's "The id" bullet].
   - Where that snapshot found the write in the register (`found=`), no record is written here, since that is the tail's case (T418) [L4; Y:5344 "A run that finds its id with no pending record of it runs no tail"].
-- **Taken over** by a plain rerun within the age, with its id, its `call=` lines and its doubt [Y, Y:5206], and by a run under `LANES_WRITE_ID` that names its id (§5). The new owner rewrites `pid`, `pid_start`, `host` and `container` from its own claim [Y, Y:5185].
+- **Taken over** by a plain rerun within the age, with its id, its `call=` lines and its doubt [Y, Y:5206], and by a run under `LANES_WRITE_ID` that names its id (§5). The new owner rewrites `pid`, `pid_start`, `host` and `container` from its own claim [Y, Y:5185], except in a record holding `tail`, which is never rewritten (Y:5342).
 - **Replaced** under a new id only:
   - by a plain rerun, where a record of this generation is past its age (§7) [Y, Y:5207];
   - by `LANES_WRITE_ID=new`, where the record is of another generation [Y, Y:5213, Y:5215].
