@@ -176,7 +176,7 @@
 
 | The claim | Live? | Its kind | Source |
 |---|---|---|---|
-| it names no pid, or cannot be read | live for the seam's cap, 120 s, from the later of its file's mtime and the record's `updated_utc`; then dead | `no-pid` | [G, DEC-25, T412's G10] |
+| it names no pid, or cannot be read | live for the seam's cap, `2 × (D + 30 s)`, 120 s at D7's 30 s, from the later of its file's mtime and the record's `updated_utc`; then dead | `no-pid` | [G, DEC-25, T412's G10] |
 | it has gone | dead: only its owner removes it | — | [L4] |
 | another host or container, or either side's host or container empty | live for the seam's cap, from the later of its own `utc` and the record's `updated_utc`; then dead | `other-host` | [Y, Y:5220]; the cap and `LANES_REGISTER_SEAM_CAP_S`, its variable for tests, are Y:5001's [G, T412's G13] |
 | this host and container, the pid this run's own, the claim not this run's | dead: the pid is this run's now | — | [L4, a consequence of Y:5185] |
@@ -187,7 +187,7 @@
 | the same, exit 2: the start cannot be read | live, with no bound | `start-unread` | [R49, unchanged; Q-L5-6] |
 | the same, any other exit, such as 127 where `pid_start_of` is not yet defined | live, with no bound | `untested` | [L4, R49's reason: "a wrong 'dead' never lets a claim be stolen"]; see §9.1 |
 
-- **The seam's cap** is 120 s, `2 × (D + 30 s)` at D7's 30 s, and `LANES_REGISTER_SEAM_CAP_S` sets it for tests [Y, Y:5001]. A claim from another host gets it "since its pid cannot be tested here" [Y, Y:5220], and DEC-25 gives it, for the same reason, to the two claims of this host that cannot be tested either.
+- **The seam's cap** is `2 × (D + 30 s)`, 120 s at D7's 30 s, and `LANES_REGISTER_SEAM_CAP_S` sets it for tests [Y, Y:5001]. A claim from another host gets it "since its pid cannot be tested here" [Y, Y:5220], and DEC-25 gives it, for the same reason, to the two claims of this host that cannot be tested either.
 - **Where neither stamp of a capped claim can be read,** the cap runs from the claim file's mtime, and where even that cannot be read the claim is live [L4]; see §9.1.
 - **The order of the rows** is the order of the tests: a claim that cannot be read is judged before its host, and its host before its pid.
 
@@ -312,7 +312,7 @@ Lane 3 ruled T412's G2, G5 to G9, G12 and G13 at 18:03Z (#165 6747592174), and T
 - **A capped claim with no readable stamp.** Y:5220 and DEC-25 time a claim from another host or container, and one whose pid lives with no `pid_start`, from the later of its `utc` and the record's `updated_utc`. Where neither can be read, `lanes-edit.sh` starts the cap at the claim file's mtime, as DEC-25 does for a claim with no pid, so that a claim live only for the cap is always bounded [L4]. Draft 1 counted such a claim from another host as live with no bound.
 - **An answer of `pid_start_of` other than 0, 1 or 2,** such as 127 while `pid_start_of` is not yet defined, counts as live with no bound [L4, R49's reason]. DEC-25 names two cases, and neither is this one. Lane 5's helper answers only 0, 1 and 2 (#165 6747648353), so the row matters only before T502 lands.
 - **A state directory on a file system that refuses hard links.** ERR-42's `ln` fails there with the name still free, so every write exits 1 and sends nothing.
-- **Two live runs on one record,** which lane 3 asked to be named with DEC-25. Where a live owner outlasts the cap, a second run takes `<d>.take.<k+1>` and owns the record. That happens in DEC-25's `no-start` case, for an owner holding its claim past 120 s, in a tail that waits or on a host that was suspended; in the `no-pid` case, only for a whole claim that readers cannot read; and in Y:5220's own case, for another host.
+- **Two live runs on one record,** which lane 3 asked to be named with DEC-25. Where a live owner outlasts the cap, a second run takes `<d>.take.<k+1>` and owns the record. That happens in DEC-25's `no-start` case, for an owner holding its claim past the seam's cap, in a tail that waits or on a host that was suspended; in the `no-pid` case, only for a whole claim that readers cannot read; and in Y:5220's own case, for another host.
   - **The commit is still made at most once.** Both runs act under one write id. A second commit of it is LR006 `already`, and a call past its `not_after` is LR008 [C, §4].
   - **The record can be written by both.** The earlier run's later record writes fail, since only the owner writes (§3.4), so it adds no `call=` line and sends no further call. But between that run's ownership check and its `mv`, each run can replace the other's record, dropping a `call=` line or a `tail` value.
   - **The tail** must check ownership before `committed` is sent, or both runs could send it. That is T418's.
