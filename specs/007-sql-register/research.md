@@ -2253,3 +2253,20 @@ lane 3's ruling.
 - **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
   opensoft/openRepoTools-code#125 at `8ee880ac`. No lane has ruled on it, and no word of it is Brett's.
 - **Source:** ops:484 and ops:487; `lanes-index`:5935 (`_login_revoke`) at `7c7876c2`.
+
+### ERR-63. `bootstrap` refuses a `lanes_index` the indexer cannot use (the review of P10; T109)
+
+- **The erratum:** §1.4's `CREATE SCHEMA IF NOT EXISTS lanes_index AUTHORIZATION lanes_indexer` passes over a
+  schema that is there, whoever owns it. An index set up earlier under another login leaves one, as the manual's
+  own index-only setup does with `lanes_index_writer`. The bootstrap then printed its lines and exited 0, while
+  `lanes_indexer`, which the printed `url=` logs in as, held neither USAGE nor CREATE on the schema.
+- **The rule now:** the bootstrap's first probe reads the owner of `lanes_index` and of each relation in it. Where
+  `lanes_indexer` does not hold those owners' privileges, it refuses with 2 before any write, and names what to
+  change by hand: it changes no existing object's owner. It does not refuse on this ground under `--roles-only`, or
+  with the switch at `primary`, where it only verifies.
+- **In place:** operations.md §2.4's Refusals, design.md's §1.4 before its SQL block, exit-codes.md's first
+  `bootstrap` 2 row, and the manual's `bootstrap` Exits.
+- **Tests:** `tests/test_lanes_index_connections.py`, `test_the_bootstrap_refuses_an_index_schema_the_indexer_cannot_use`.
+- **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
+  opensoft/openRepoTools-code#125 at `943392ef`. No lane has ruled on it, and no word of it is Brett's.
+- **Source:** ops:429–433; Y:2269; `lanes-index`:4759 (`_register_index_owner_query`) at `7c7876c2`.

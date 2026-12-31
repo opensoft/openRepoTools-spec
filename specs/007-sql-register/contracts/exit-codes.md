@@ -177,7 +177,7 @@ ops §2.4's four rules hold for each (ops:402–405) [Y]:
 | Subcommand | Code | When | Source | Task |
 |---|---|---|---|---|
 | `bootstrap` | 0 | each object `created` or `unchanged` | ops:422–425 | T109 |
-| `bootstrap` | 2 | an argument carrying a connection string or a password; an admin that may not create roles or schemas, or does not own the database; a schema newer than this build's `REGISTER_SCHEMA_VERSION`; a role holding a privilege outside its scope; `store=sqlite` | ops:429–433 | T109 |
+| `bootstrap` | 2 | an argument carrying a connection string or a password; an admin that may not create roles or schemas, or does not own the database; a schema newer than this build's `REGISTER_SCHEMA_VERSION`; a role holding a privilege outside its scope; an existing `lanes_index` where `lanes_indexer` does not hold the privileges of its owner, or of a relation's in it, before any write, but not under `--roles-only` or with the switch at `primary`; `store=sqlite` | ops:429–433; research.md's ERR-63 | T109 |
 | `bootstrap` | 2 | stdout not a terminal | ops:426, with ops:402's 2 for a refusal | T109 |
 | `bootstrap` | 2 | an existing `lanes_indexer` that cannot log in (`rolcanlogin` false), named, before any write and under `--roles-only` too: the bootstrap never grants LOGIN, and changes no existing role's attributes | lane 3's ruling, #165 6894116246 | T109 |
 | `bootstrap` | 69 | the admin connection fails; [P] a migration's lock wait refused, which D9 says to rerun (Y:3531), since ops:402 gives 69 where the database refuses | ops:428; ops:402 | T109 |

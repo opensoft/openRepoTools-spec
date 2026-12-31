@@ -5179,7 +5179,7 @@ lanes-index bootstrap --admin-service '<service>' --label '<name>' --repository 
   password, an admin that may not create roles or schemas or does not own the
   database, a schema newer than this build's, a role that holds a privilege
   outside its scope, an existing `lanes_indexer` that cannot log in, before any
-  write and under `--roles-only` too, `store=sqlite`, or stdout that is not a
+  write and under `--roles-only` too, an existing `lanes_index` that `lanes_indexer` could not use, before any write, `store=sqlite`, or stdout that is not a
   terminal without `--no-passwords`; 69 where the admin connection fails or the
   database refuses a step, a migration's lock wait among them, which is run
   again; 64 for usage.
