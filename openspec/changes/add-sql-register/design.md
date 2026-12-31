@@ -2882,7 +2882,7 @@ Each committed write is one journal entry, the interface between S1 and S2:
 seq, `write_id`, the database UTC of its commit, verb, lane, workstation, the
 author identity (D15), the digest of the verb's arguments (`args_sha256`,
 F10), today's commit message exactly (`LANES(<lane>@<ws>): …` or
-`LOG(<lane>@<ws>): …`; `rename-lane`'s on primary excepted (design:3498)), the line edits across files with creates, renames and
+`LOG(<lane>@<ws>): …`; `rename-lane`'s on primary excepted (design:3539)), the line edits across files with creates, renames and
 removals, and the per-file digests after it. The mode is not on the entry:
 each line it writes records the mode in `doc_lines.written_mode`, and each
 structured row in its own `mode` (§1.2; lane 3's ruling, #165 6578020193).
@@ -5198,7 +5198,7 @@ Two lines that read HEAD's sha after the write print `register seq <n>` instead 
 
 **Which verbs reach the seam twice in one run today:** `claim` through CLAIM-LOST (`:16676–16682`) after its hook returns 7 or 9; `add-row`'s compensating commit (`:3908–3912`); the captures (`:2713–2714`, `:2396`). None can fire on primary: their triggers are the rebase hooks and dirty checkouts, the loser writes nothing (Q12(a), D18), and `commit` is refused.
 
-**The rule: one run, one journal entry.** A second reach in one run exits 2: "a second register write in one run; the first committed at seq `<s>`; nothing more was sent." No verb is split and the design names no merged message, because D5 and S2 give one entry and one mirror commit per write with its own message "exactly as today" (`rename-lane`'s on primary is the one Q13(a) names, design:3498, since its handoff is not in the entry), a merged message would invent text, a split would create a partial state between two entries, and `rename-lane`'s second act is a git commit, not an entry.
+**The rule: one run, one journal entry.** A second reach in one run exits 2: "a second register write in one run; the first committed at seq `<s>`; nothing more was sent." No verb is split and the design names no merged message, because D5 and S2 give one entry and one mirror commit per write with its own message "exactly as today" (`rename-lane`'s on primary is the one Q13(a) names, design:3539, since its handoff is not in the entry), a merged message would invent text, a split would create a partial state between two entries, and `rename-lane`'s second act is a git commit, not an entry.
 
 #### `LANDING EXPIRED`'s verb: `append-line --landing-expired` (F13)
 
@@ -6064,7 +6064,7 @@ A prototype renderer in stdlib Python, the form `lanes-index render` would take,
 
 One input remains, the git version: how `interpret-trailers` parses a message has changed between releases, and its `trailer.*` configuration moves the trailer (`trailer.where=start`, above). So `lanes-index` composes the message itself and never runs `interpret-trailers`; then no host's git version or configuration is an input. D15 at `21f0191c` still says "as `git interpret-trailers` places it" (`design.md:428–430`).
 
-**The final-trailer mechanics** (D15, `design.md:428–432`; lane 3's ask, `:3567–3569`). The render commit's message is the journal entry's message byte for byte, with `Register-Seq: <k>` in its last paragraph:
+**The final-trailer mechanics** (D15, `design.md:428–432`; lane 3's ask, `:3608–3610`). The render commit's message is the journal entry's message byte for byte, with `Register-Seq: <k>` in its last paragraph:
 - where the message has a body whose last paragraph is already a trailer block, every line `Token: value` with a token of letters, digits and `-`, the trailer is appended as that paragraph's last line;
 - otherwise (a subject alone, or a body ending in prose), one blank line and `Register-Seq: <k>` start a new last paragraph. A subject alone never counts as trailers, since git reads the first paragraph as the title;
 - the message goes to `commit-tree -F -` with no cleanup, so every renderer commits the bytes `lanes-index` composed ([L4-1]);
@@ -6075,7 +6075,7 @@ D15's "(it honours `commit.gpgSign`)" (`design.md:427`) is false for 2.43; `--no
 
 ### The routed items, answered
 
-Every item in "What lane 4's phase plan must confirm for S1" (`design.md:1823–1841`), "What lane 4's prototype must confirm" (`:1975–1982`) and lane 4's routed part (`:3547–3570`), with lane 3's asks of 6708646285. An item listed in two places has one row.
+Every item in "What lane 4's phase plan must confirm for S1" (`design.md:1823–1841`), "What lane 4's prototype must confirm" (`:1975–1982`) and lane 4's routed part (`:3588–3611`), with lane 3's asks of 6708646285. An item listed in two places has one row.
 
 | # | Item | Listed at | Answered in | Answer |
 |---|---|---|---|---|
