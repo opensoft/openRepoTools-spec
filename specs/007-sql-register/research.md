@@ -2204,3 +2204,36 @@ lane 3's ruling.
   :13932–13936, :13952–13954, :13979, :13989–13990, :14056–14059 and
   :14086–14129 at line R's `208a955e`; #165 6726078173, 6933736541, 6933947760,
   6934435327, 6934852472 and 6935096684.
+
+### ERR-61. A chain of takeovers resolves to its last taker (the review of P10; T107)
+
+- **The erratum:** design.md's §1.2 bullet "Order-blind supersession, kept at parity", §1.3's step 7 and
+  §1.3.1's SQL marked a hold superseded where any other lane's last line on the object is a `TAKEOVER`
+  (#160's rule, `code/lanes-index:1013-1036`). That is not parity for a chain. `superseded_by()` in
+  `code/lanes-edit.sh` follows opensoft/openRepoTools#74: a `TAKEOVER` is displaced only by another lane's
+  `TAKEOVER` that names it. The manual says so for files mode ("A chain of takeovers resolves to its last link").
+- **Why it matters:** under the old text two takeovers in a row superseded each other, so the `holds` view
+  showed the object free, and neither `one_live_claim` nor D19 could see the claim. After "claim, take over,
+  release", the taker's own `RELEASED` was refused with LR005 `one-live-claim`. Both were reproduced on
+  PostgreSQL 16.15 with P10's `lanes-index` at `1ac928af`.
+- **The rule now:**
+  - a `TAKEOVER` is displaced only by another lane's `TAKEOVER` whose payload is `← lane:<x>`, where `<x>` is
+    the displaced lane's name or one of its `lanes.aliases`, so a rename does not break a chain;
+  - any other verb is displaced by any other lane's `TAKEOVER`, as before, and the taker named is one that
+    nothing displaces, where there is one;
+  - of two that name each other, the later write holds, by the lines' `seq`. The files have no such order, and
+    report both;
+  - two takers that do not name each other both hold: a second such write on primary is LR005
+    `one-live-claim`, and an import marks the pair `exempt`, since it was at C already.
+- **In place:** design.md:1233, :1411 and :1468, and the manual's "The loser of a claim exits 2, not 7". §1.3.1's
+  SQL is folded whole, so that it equals migration 1 on the code branch. That adds lines: design.md's lines
+  after :1634 sit one lower, and those from :2002 41 lower.
+- **What it changes elsewhere:** migration 1's text, and so its `script_sha256`, which is why it is best settled
+  before P10 lands. Lane 1's import check on `l1/007-r`, `_import_files_holds`, still compares an import with the
+  old rule. From reading it, an import that holds a chain would be refused; this was not run. #160's index half
+  keeps its own `holds` view, and this entry does not change it. It changes no SHALL.
+- **Tests:** `tests/test_sql_register_schema.py`, the five `takeover` tests on the code branch.
+- **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
+  opensoft/openRepoTools-code#125 at `fc89fc95`. No lane has ruled on it, and no word of it is Brett's.
+- **Source:** Y:1230, Y:1407, Y:1464 and Y:1922; `lanes-index`:3371 and :3702–3770 at `7c7876c2`;
+  `lanes-edit.sh`'s `superseded_by()`; opensoft/openRepoTools#74.

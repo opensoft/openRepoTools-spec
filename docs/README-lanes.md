@@ -4523,10 +4523,10 @@ held-by=<seq><TAB><path><TAB><the holder's line>
 
 A script that tests `claim`'s 7 for "I lost" must read a 2 from `claim` on
 primary as that refusal and take the holder's line from what is printed. Exit 7
-is still the lifecycle and restart fences'. The same refusal ends a claim whose
-spelling of the object meets another lane's live claim through any alias
-(`LR005`, `claim-spellings`), so that no claim rests on one writer's
-`repos.tsv` alone.
+is still the lifecycle and restart fences'. The same refusal ends a second
+`TAKEOVER` that does not name the lane whose `TAKEOVER` of the object stands, and
+a claim whose spelling of the object meets another lane's live claim through any
+alias (`LR005`, `claim-spellings`): no claim rests on one writer's `repos.tsv`.
 
 **The later `HOLD` or `LANDING` writer exits 2 too.** Amendment 10's `HOLD` and
 Rule 6's `LANDING` on one repository's `main` are ordered by commit sequence:
