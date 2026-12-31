@@ -1017,7 +1017,7 @@ are lane 3's rulings memo's).
   (Y:2235–2238). CNPG's `initdb` makes the database's owner, Brett's admin,
   a role apart from `lanes_register_owner` (Y:2283). The dump job's
   password MUST be rotated alone by `login rotate --dump-job` (lane 3's
-  ruling, 6726725691). Sources: "The three roles" (spec:1039);
+  ruling, 6726725691), and the indexer's by `login rotate --indexer` (ERR-64). Sources: "The three roles" (spec:1039);
   "The operator's bootstrap is idempotent and holds no secret" (spec:845–846);
   "One engineer's logins" (Y:2285); ops:142; ops:477.
 - **FR-010**: Every connection MUST reach `psql` through `PG*` variables set

@@ -2270,3 +2270,25 @@ lane 3's ruling.
 - **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
   opensoft/openRepoTools-code#125 at `943392ef`. No lane has ruled on it, and no word of it is Brett's.
 - **Source:** ops:429–433; Y:2269; `lanes-index`:4759 (`_register_index_owner_query`) at `7c7876c2`.
+
+### ERR-64. `login rotate --indexer` gives the indexer a new password (the review of P10; T110)
+
+- **The erratum:** operations.md's Limit bullet has no command for a lost indexer password. The bootstrap prints
+  it once, after its step commits; a rerun finds the role and prints none, and `login rotate` took an engineer or
+  `--dump-job` alone, so the operator had to run psql's `\password lanes_indexer`.
+- **It departs from a ruling.** Lane 3 ruled this form "a named follow-up after v1.3.0, in its own PR" (#165
+  6894116246). It is built early because the review found the gap, and it needs lane 3's word before it lands. It
+  is a commit of its own on both branches, so that it can be left out: then this entry goes, and that bullet stays.
+- **The rule now:** `login rotate --indexer --admin-service '<service>'` sets a new password for `lanes_indexer`,
+  under the bootstrap's rules for a secret, and prints its password-file line once. It is for `rotate` alone, with no
+  engineer and no `--dump-job`, or it is usage, 64. A `lanes_indexer` that does not exist, or that cannot log in, is
+  2. `bootstrap` names the command where the role exists already, and in its 69 where its roles step was cut after
+  it had sent a password.
+- **In place:** operations.md §2.4's Limit and `rotate` bullets, design.md's Q-answer on the shared indexer login,
+  exit-codes.md's `login` rows, the sql-register delta's :851, spec.md's FR-009, and the manual's `bootstrap`
+  limit, commands, `rotate` and Exits.
+- **Tests:** `tests/test_lanes_index_connections.py`: `test_login_rotate_gives_the_indexer_a_new_password`,
+  `test_login_takes_indexer_for_rotate_alone` and `test_a_bootstrap_cut_after_its_roles_step_names_the_indexers_recovery`.
+- **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
+  opensoft/openRepoTools-code#125 at `f1e44ce4`. No lane has ruled on it, and no word of it is Brett's.
+- **Source:** operations.md's Limit bullet (commit `3b6fde18`); ops:483; #165 6894116246.

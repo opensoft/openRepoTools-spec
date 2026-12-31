@@ -3569,7 +3569,7 @@ itself, since a role's settings reach no member (§1.4's login step;
 --dump-job` is a usage error, exit 64 (lane 3's ruling, #165 6933947760).
 Revoking an
 engineer's logins ends that engineer's reach alone; the indexer keeps one shared
-login.
+login, whose password `login rotate --indexer` replaces (ERR-64).
 
 **The REGISTER-WRITER secret's reach, plainly** (P20). Each engineer's writer
 login's password sits in a 0600 file that every lane process on its host can
