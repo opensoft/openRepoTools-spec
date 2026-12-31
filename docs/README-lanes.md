@@ -5219,7 +5219,7 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   fail at login, 69, so Brett writes them before its lanes resume.
   **`rotate --dump-job`** rotates the dump job's password alone.
 - **`revoke <engineer>`,** for each of the two logins in turn: `NOLOGIN`, then
-  its membership revoked, then its sessions ended, each step's result printed.
+  its membership revoked, then its sessions ended, each step's result printed. A membership another role granted stays, is named, and ends it 69.
   A revoked login's new connection is refused (FATAL 28000), an open session's
   next statement is refused (42501), and an ended session gets FATAL 57P01. A
   write of that engineer's that the revoke cuts mid-commit is in doubt; its own
@@ -5228,7 +5228,7 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   `^[a-z][a-z0-9_]{0,40}$`, an argument that carries a connection string or a
   password, an existing login that was revoked (either form of `add` refuses it
   and writes nothing), or, for `add` and `rotate`, stdout that is not a
-  terminal; 69 where the admin connection fails or the database refuses a step;
+  terminal; 69 where the admin connection fails, the database refuses a step, or a revoked login kept its membership;
   64 for usage, `rotate` with neither an engineer nor `--dump-job`, or with
   both, and `revoke` with `--dump-job` or with no engineer, among it. The dump
   job's login is rotated, never revoked, by this command.

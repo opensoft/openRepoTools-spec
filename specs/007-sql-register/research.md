@@ -2237,3 +2237,19 @@ lane 3's ruling.
   opensoft/openRepoTools-code#125 at `fc89fc95`. No lane has ruled on it, and no word of it is Brett's.
 - **Source:** Y:1230, Y:1407, Y:1464 and Y:1922; `lanes-index`:3371 and :3702–3770 at `7c7876c2`;
   `lanes-edit.sh`'s `superseded_by()`; opensoft/openRepoTools#74.
+
+### ERR-62. `login revoke` ends 69 while a membership stays (the review of P10; T110)
+
+- **The erratum:** ops:484's `revoke` revokes the membership and prints the step's result, and design.md's §1.4
+  says that an open session's next statement is then refused, 42501. On PostgreSQL 16 a grant is kept for each
+  grantor. A `REVOKE` by the admin ends only the admin's own grant: for another role's it warns, "has not been
+  granted membership", and succeeds. P10's code printed "done" and exited 0 while the login still held its group.
+- **The rule now:** `revoke` reads the membership back after its second step. Where one is left, that step prints
+  `NOT DONE` with the grantor, the other steps still run, since each shuts something, and the command names the
+  `REVOKE <group> FROM <login> GRANTED BY <grantor>;` that ends it and exits 69. §1.4's SQL block does not change.
+- **In place:** operations.md's `revoke` and Refusals bullets, design.md's "What a revoked login sees",
+  exit-codes.md's `login` 69 row, the sql-register delta's :851, and the manual's `revoke` and Exits.
+- **Tests:** `tests/test_lanes_index_connections.py`, `test_login_revoke_is_not_done_while_a_membership_stays`.
+- **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
+  opensoft/openRepoTools-code#125 at `8ee880ac`. No lane has ruled on it, and no word of it is Brett's.
+- **Source:** ops:484 and ops:487; `lanes-index`:5935 (`_login_revoke`) at `7c7876c2`.
