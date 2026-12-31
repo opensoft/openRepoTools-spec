@@ -2292,3 +2292,20 @@ lane 3's ruling.
 - **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
   opensoft/openRepoTools-code#125 at `f1e44ce4`. No lane has ruled on it, and no word of it is Brett's.
 - **Source:** operations.md's Limit bullet (commit `3b6fde18`); ops:483; #165 6894116246.
+
+### ERR-65. A URL whose password holds a `/` is refused, and `where` names no user (the review of P10; T103, T104)
+
+- **The erratum:** config.md's R5 refuses a URL that carries a password. One with an unescaped `/` in it passed,
+  since the URL then reads as a port and a database, `@` and all, and `status` printed it. #160's code has the same
+  fault. SVC-2 describes `where` as the URL without its scheme and query, which is how the password got out.
+- **The rule now,** for `url=`, `reader_url=` and `register_url=` alike: a port that is not a number, and an `@` in
+  the database, are refused as R5 is, with no part of the URL printed. In a database's name, `@` is written `%40`.
+  `where`, which `status` prints, is the mapped host, port and database alone.
+- **In place:** config.md's R5, and design.md's SVC-2 on `where`. socket-api.md §2.3's "with any userinfo removed" still
+  holds, since there is none.
+- **Tests:** `tests/test_lanes_index.py`, the three `-slash` rows and `R5-url-port` of `NO_ECHO_REFUSALS`; and
+  `tests/test_lanes_index_connections.py`, `test_status_names_the_host_port_and_database_alone`.
+- **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
+  opensoft/openRepoTools-code#125 at `98cd439e`. No lane has ruled on it, and no word of it is Brett's.
+- **Source:** Y:3812–3818; config.md section 4; `lanes-index`:373 (`pg_env_where`) and :381 (`pg_url_env`) at
+  `98cd439e`.

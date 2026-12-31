@@ -3905,8 +3905,8 @@ from cloud-bench would show it.
   query parameter, is refused: `serve` exits with the stamp `config-refused`
   (SVC-4), and clients read directly. So the service never connects with a
   parameter the direct read's `-d <url>` would apply and it would not. The
-  label it may name is `where` (`:1296`) with any userinfo removed, since
-  `where` strips the scheme and the query but not a user name.
+  label it may name is `where`: the mapped host, port and database alone, with
+  no user name and no other part of the URL (ERR-65).
 - **The admin connection, too** (lane 5's change to lane 1's libpq service
   form, #165 6579523948, which lane 3 accepted): the bootstrap passes Brett's
   service to `psql` only as `PGSERVICE=<service>` in its environment, never as
