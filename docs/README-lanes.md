@@ -5169,9 +5169,10 @@ lanes-index bootstrap --admin-service '<service>' --label '<name>' --repository 
   password, and it sets each password as a SCRAM-SHA-256 verifier computed on
   the client, never as clear text in SQL.
 - **A v1.3.0 limit:** the indexer's password-file line is printed only after
-  its step commits; where the response is lost after that commit, a rerun prints
-  `unchanged` and no line, and Brett runs `lanes-index login rotate --indexer`
-  (below), then writes the indexer's password file again.
+  its step commits; where the response is lost after that commit, a rerun
+  prints `unchanged` and no line, and Brett resets the password by hand with
+  psql's `\password lanes_indexer` through his own admin service, then writes
+  the indexer's password file again.
 - **With the switch at `primary`,** as on a restored backup, it verifies,
   applies a pending migration and writes no label, and changes nothing else.
 - **Exits:** 0; 2 for an argument that carries a connection string or a
@@ -5201,7 +5202,6 @@ lanes-index login add <engineer> --admin-service '<service>'
 lanes-index login add --dump-job --admin-service '<service>'
 lanes-index login rotate <engineer> --admin-service '<service>'
 lanes-index login rotate --dump-job --admin-service '<service>'
-lanes-index login rotate --indexer --admin-service '<service>'
 lanes-index login revoke <engineer> --admin-service '<service>'
 ```
 
@@ -5217,7 +5217,7 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   lines; a session already open goes on until it ends. Until that engineer's
   two password files carry the new lines, that workstation's new connections
   fail at login, 69, so Brett writes them before its lanes resume.
-  **`rotate --dump-job`** rotates the dump job's password alone, and **`rotate --indexer`** `lanes_indexer`'s.
+  **`rotate --dump-job`** rotates the dump job's password alone.
 - **`revoke <engineer>`,** for each of the two logins in turn: `NOLOGIN`, then
   its membership revoked, then its sessions ended, each step's result printed. A membership another role granted stays, is named, and ends it 69.
   A revoked login's new connection is refused (FATAL 28000), an open session's
@@ -5229,8 +5229,8 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   password, an existing login that was revoked (either form of `add` refuses it
   and writes nothing), or, for `add` and `rotate`, stdout that is not a
   terminal; 69 where the admin connection fails, the database refuses a step, or a revoked login kept its membership;
-  64 for usage, `rotate` with none or more than one of an engineer, `--dump-job`
-  and `--indexer`, `--indexer` with `add` or `revoke`, and `revoke` with `--dump-job` or with no engineer, among it. The dump
+  64 for usage, `rotate` with neither an engineer nor `--dump-job`, or with
+  both, and `revoke` with `--dump-job` or with no engineer, among it. The dump
   job's login is rotated, never revoked, by this command.
 - **What a restore keeps.** A dump holds no login; a physical backup holds all.
   After a point-in-time restore each login is there with its old password, but
