@@ -4003,7 +4003,7 @@ One versioned schema (`schema_version`); every row carries its `provenance`
 | `lane_aliases` | alias-table line | `old_name`, `new_name`, UTC |
 | `transcript_pointers` | pointer | a row's session-cell ids and each `transcript` a `PAUSED` names, with its `agent` — pointers only |
 | `source_files` | file of the source | kind, blob, line counts — what the read flags need to answer as `origin` would |
-| `holds` (a VIEW) | open hold | `holders_of`'s answer, which is `who`'s: per lane (case-insensitively), its last line on each object **in file order**, never by UTC, where its verb is open — and not while another lane's own last line there is a `TAKEOVER`. **Not yet where one `TAKEOVER` displaced another**: `holders_of` displaces a `TAKEOVER` only by one that names its lane (`← lane:<x>`, opensoft/openRepoTools#74), and this view still reads any other lane's `TAKEOVER` as displacing it, so for a chain of takeovers it holds no row where `who` names the last link, and for two takers neither naming the other no row where `who` names both. The object is keyed AS WRITTEN: a line naming a repository by a spelling `lanes/repos.tsv` has since renamed (R20) is its own key here, where `who` folds its argument into the canonical one. Computed, never stored |
+| `holds` (a VIEW) | open hold | `holders_of`'s answer, which is `who`'s: per lane (case-insensitively), its last line on each object **in file order**, never by UTC, where its verb is open — and not while another lane's own last line there is a `TAKEOVER`. **Not yet where one `TAKEOVER` displaced another**: `holders_of` displaces a `TAKEOVER` only by one that names its lane (`← lane:<x>`, opensoft/openRepoTools#74), and this view still reads any other lane's `TAKEOVER` as displacing it, so for a chain of takeovers it holds no row where `who` names the last link, and for two takers neither naming the other no row where `who` names both. The SQL register's own `holds` has no such gap: a chain resolves to its last taker there too. The object is keyed AS WRITTEN: a line naming a repository by a spelling `lanes/repos.tsv` has since renamed (R20) is its own key here, where `who` folds its argument into the canonical one. Computed, never stored |
 | `provenance` | source | the indexed commit (or generation), UTC, schema version |
 
 **Created empty and written by nothing here**: `swap_states` and
@@ -4637,6 +4637,10 @@ check then refuses that write with 69. Rewrite the line as a URL. A URL that
 carries a password in any spelling, or a query parameter other than `sslmode`,
 `sslrootcert`, `sslcert`, `sslkey`, `target_session_attrs` and
 `connect_timeout`, is refused the same way, and `connect_timeout` is at least 2.
+So is a port that is not a number, or an `@` after the host, in the database or
+in a parameter's value: a password with a `/` in it reads as one of those. Write
+an `@` that belongs there as `%40`. `lanes-index status` names the host, the port
+and the database alone, and no user.
 
 **The exit table has the new rows.** "Exit codes", under "The object log
 (Amendment 7)", is the one table of every code, and it takes feature 007's:
@@ -5219,7 +5223,8 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   fail at login, 69, so Brett writes them before its lanes resume.
   **`rotate --dump-job`** rotates the dump job's password alone.
 - **`revoke <engineer>`,** for each of the two logins in turn: `NOLOGIN`, then
-  its membership revoked, then its sessions ended, each step's result printed. A membership another role granted stays, is named, and ends it 69.
+  its membership revoked, then its sessions ended, each step's result printed.
+  A membership another role granted stays and is named, and the command exits 69.
   A revoked login's new connection is refused (FATAL 28000), an open session's
   next statement is refused (42501), and an ended session gets FATAL 57P01. A
   write of that engineer's that the revoke cuts mid-commit is in doubt; its own
@@ -5228,7 +5233,8 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   `^[a-z][a-z0-9_]{0,40}$`, an argument that carries a connection string or a
   password, an existing login that was revoked (either form of `add` refuses it
   and writes nothing), or, for `add` and `rotate`, stdout that is not a
-  terminal; 69 where the admin connection fails, the database refuses a step, or a revoked login kept its membership;
+  terminal; 69 where the admin connection fails, the database refuses a step, or
+  a revoked login kept its membership;
   64 for usage, `rotate` with neither an engineer nor `--dump-job`, or with
   both, and `revoke` with `--dump-job` or with no engineer, among it. The dump
   job's login is rotated, never revoked, by this command.

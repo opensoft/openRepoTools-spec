@@ -27,7 +27,7 @@ Each code is a named constant in `lanes-index`, and the tests read the constant,
 | 2 | `EXIT_REFUSED` | — | a refusal, with nothing written, or, after `rollback`'s step 1, nothing more | ops:402; contract §2.7; T326's review, point 4 |
 | 3 | `EXIT_IN_DOUBT` | — | it cannot be confirmed whether it landed: a commit call in doubt, a lookup that settled nothing, an operator push that its read-back cannot confirm. `export` keeps #160's own 3, "the index cannot answer" | D8 (Y:463); Y:3157–3159; ops:116; `code/lanes-index:72–76` |
 | 64 | `EXIT_USAGE` | `EX_USAGE` | usage, raised before any connection is opened | ops:402; contract §2.7 |
-| 69 | `EXIT_UNAVAILABLE` | `EX_UNAVAILABLE` | the database cannot be reached, or refuses | D10 (Y:511–512); ops:402 |
+| 69 | `EXIT_UNAVAILABLE` | `EX_UNAVAILABLE` | the database cannot be reached, or refuses, or, from `login revoke`, a membership the database kept (ERR-62) | D10 (Y:511–512); ops:402 |
 | 75 | `EXIT_BUSY` | `EX_TEMPFAIL` | a lost turn, "register busy", with nothing written | D7 (Y:455–456); contract §2.7 |
 | 78 | `EXIT_CONFIG` | `EX_CONFIG` | Q6(c)'s refusal of `mode=primary`, from `mode` and `register read` only | D3 (Y:368–382); Y:4873 |
 
@@ -177,7 +177,7 @@ ops §2.4's four rules hold for each (ops:402–405) [Y]:
 | Subcommand | Code | When | Source | Task |
 |---|---|---|---|---|
 | `bootstrap` | 0 | each object `created` or `unchanged` | ops:422–425 | T109 |
-| `bootstrap` | 2 | an argument carrying a connection string or a password; an admin that may not create roles or schemas, or does not own the database; a schema newer than this build's `REGISTER_SCHEMA_VERSION`; a role holding a privilege outside its scope; an existing `lanes_index` where `lanes_indexer` does not hold the privileges of its owner, or of a relation's in it, before any write, but not under `--roles-only` or with the switch at `primary`; `store=sqlite` | ops:429–433; research.md's ERR-63 | T109 |
+| `bootstrap` | 2 | an argument carrying a connection string or a password; an admin that may not create roles or schemas, or does not own the database; a schema newer than this build's `REGISTER_SCHEMA_VERSION`; a role holding a privilege outside its scope; an existing `lanes_index` where `lanes_indexer` does not hold the privileges of its owner, or of the owner of a relation in it, before any write, but not under `--roles-only` or with the switch at `primary`; `store=sqlite` | ops:429–433; research.md's ERR-63 | T109 |
 | `bootstrap` | 2 | stdout not a terminal | ops:426, with ops:402's 2 for a refusal | T109 |
 | `bootstrap` | 2 | an existing `lanes_indexer` that cannot log in (`rolcanlogin` false), named, before any write and under `--roles-only` too: the bootstrap never grants LOGIN, and changes no existing role's attributes | lane 3's ruling, #165 6894116246 | T109 |
 | `bootstrap` | 69 | the admin connection fails; [P] a migration's lock wait refused, which D9 says to rerun (Y:3531), since ops:402 gives 69 where the database refuses | ops:428; ops:402 | T109 |

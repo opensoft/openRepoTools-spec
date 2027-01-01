@@ -2224,18 +2224,24 @@ lane 3's ruling.
   - of two that name each other, the later write holds, by the lines' `seq`. The files have no such order, and
     report both;
   - two takers that do not name each other both hold: a second such write on primary is LR005
-    `one-live-claim`, and an import marks the pair `exempt`, since it was at C already.
-- **In place:** design.md:1233, :1411 and :1468, and the manual's "The loser of a claim exits 2, not 7". §1.3.1's
+    `one-live-claim`, and an import marks the pair `exempt`, since it was at C already. A `stray-import` is
+    not an import here: one that holds such a second `TAKEOVER` is LR005 too, where P10 had accepted it.
+- **In place:** design.md:1233, :1411, :1468 and the `stray-import` row at :1544, and the manual's "The loser of a
+  claim exits 2, not 7" and its `holds` row of the index's tables. §1.3.1's
   SQL is folded whole, so that it equals migration 1 on the code branch. That adds lines: design.md's lines
   after :1634 sit one lower, and those from :2002 41 lower.
 - **What it changes elsewhere:** migration 1's text, and so its `script_sha256`, which is why it is best settled
-  before P10 lands. Lane 1's import check on `l1/007-r`, `_import_files_holds`, still compares an import with the
-  old rule. From reading it, an import that holds a chain would be refused; this was not run. #160's index half
-  keeps its own `holds` view, and this entry does not change it. It changes no SHALL.
-- **Tests:** `tests/test_sql_register_schema.py`, the five `takeover` tests on the code branch.
-- **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
-  opensoft/openRepoTools-code#125 at `fc89fc95`. No lane has ruled on it, and no word of it is Brett's.
-- **Source:** Y:1230, Y:1407, Y:1464 and Y:1922; `lanes-index`:3371 and :3702–3770 at `7c7876c2`;
+  before P10 lands. Lane 1's import on `l1/007-r` follows in lane 1's next version, which P10 does not wait for:
+  `_import_files_holds`, `register_import_exempt` and their tests (lane 3's ruling). Until then an import that
+  holds a chain is refused, and no wrong row is stored. #160's index half keeps its own `holds` view, and this
+  entry does not change it. It changes no SHALL.
+- **What it does not change:** opensoft/openRepoTools#322's first shape. After a chain A, B, C, where C's last line
+  is no longer its `TAKEOVER`, B's still displaces it, in the files and here alike. That issue stays open.
+- **Tests:** `tests/test_sql_register_schema.py`, the takeover tests on the code branch, the stray-import's refusal
+  among them.
+- **Whose:** lane 3's ruling (a), opensoft/openRepoTools-code#89 8276458745, on the proposal from the review of
+  P10, as built in the draft opensoft/openRepoTools-code#125 at `fc89fc95`. No word of it is Brett's.
+- **Source:** Y:1230, Y:1407, Y:1464 and Y:1922; `lanes-index`:3309 and :3640–3716 at `259fd011`;
   `lanes-edit.sh`'s `superseded_by()`; opensoft/openRepoTools#74.
 
 ### ERR-62. `login revoke` ends 69 while a membership stays (the review of P10; T110)
@@ -2247,12 +2253,15 @@ lane 3's ruling.
 - **The rule now:** `revoke` reads the membership back after its second step. Where one is left, that step prints
   `NOT DONE` with the grantor, the other steps still run, since each shuts something, and the command names the
   `REVOKE <group> FROM <login> GRANTED BY <grantor>;` that ends it and exits 69. §1.4's SQL block does not change.
+  Only direct grants are read: one that reaches the group through another role, which `login` never makes, is not.
 - **In place:** operations.md's `revoke` and Refusals bullets, design.md's "What a revoked login sees",
-  exit-codes.md's `login` 69 row, the sql-register delta's :851, and the manual's `revoke` and Exits.
+  exit-codes.md's `login` 69 row and its row for 69 itself, the sql-register delta's :851, and the manual's
+  `revoke` and Exits.
 - **Tests:** `tests/test_lanes_index_connections.py`, `test_login_revoke_is_not_done_while_a_membership_stays`.
 - **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
-  opensoft/openRepoTools-code#125 at `8ee880ac`. No lane has ruled on it, and no word of it is Brett's.
-- **Source:** ops:484 and ops:487; `lanes-index`:5935 (`_login_revoke`) at `7c7876c2`.
+  opensoft/openRepoTools-code#125 at `8ee880ac` and `259fd011`. Lane 3 reviewed it and found it correct
+  (opensoft/openRepoTools-code#89 8276458745). No word of it is Brett's.
+- **Source:** ops:484 and ops:487; `lanes-index`:5843 (`_login_revoke`) at `259fd011`.
 
 ### ERR-63. `bootstrap` refuses a `lanes_index` the indexer cannot use (the review of P10; T109)
 
@@ -2266,24 +2275,31 @@ lane 3's ruling.
   with the switch at `primary`, where it only verifies.
 - **In place:** operations.md §2.4's Refusals, design.md's §1.4 before its SQL block, exit-codes.md's first
   `bootstrap` 2 row, and the manual's `bootstrap` Exits.
-- **Tests:** `tests/test_lanes_index_connections.py`, `test_the_bootstrap_refuses_an_index_schema_the_indexer_cannot_use`.
+- **Tests:** `tests/test_lanes_index_connections.py`, `test_the_bootstrap_refuses_an_index_schema_the_indexer_cannot_use`
+  and `test_the_bootstrap_at_primary_passes_over_the_index_schemas_owner`.
 - **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
-  opensoft/openRepoTools-code#125 at `943392ef`. No lane has ruled on it, and no word of it is Brett's.
-- **Source:** ops:429–433; Y:2269; `lanes-index`:4759 (`_register_index_owner_query`) at `7c7876c2`.
+  opensoft/openRepoTools-code#125 at `943392ef` and `259fd011`. Lane 3 reviewed it and found it correct
+  (opensoft/openRepoTools-code#89 8276458745). No word of it is Brett's.
+- **Source:** ops:429–433; Y:2269; `lanes-index`:4697 (`_register_index_owner_query`) at `259fd011`.
 
 ### ERR-65. A URL whose password holds a `/` is refused, and `where` names no user (the review of P10; T103, T104)
 
 - **The erratum:** config.md's R5 refuses a URL that carries a password. One with an unescaped `/` in it passed,
-  since the URL then reads as a port and a database, `@` and all, and `status` printed it. #160's code has the same
+  since the URL then reads as a port and a database, `@` and all, and `status` printed it; with a `?` after that `/`,
+  the `@` stands in a query parameter and the password's start is the database. #160's code has the same
   fault. SVC-2 describes `where` as the URL without its scheme and query, which is how the password got out.
-- **The rule now,** for `url=`, `reader_url=` and `register_url=` alike: a port that is not a number, and an `@` in
-  the database, are refused as R5 is, with no part of the URL printed. In a database's name, `@` is written `%40`.
-  `where`, which `status` prints, is the mapped host, port and database alone.
-- **In place:** config.md's R5, and design.md's SVC-2 on `where`. socket-api.md §2.3's "with any userinfo removed" still
+- **The rule now,** for `url=`, `reader_url=` and `register_url=` alike: a port that is not a number, and an `@` after
+  the hosts, in the database or the query, are refused as R5 is, with no part of the URL printed. There, `@` is written
+  `%40`.
+  `where`, which `status` prints, is the mapped host, port and database alone, an IPv6 host in brackets.
+- **In place:** config.md's R5, design.md's SVC-2 on `where`, the manual's "A keyword-form `url=` is refused", and the
+  v1.3.0 release notes' item on it. socket-api.md §2.3's "with any userinfo removed" still
   holds, since there is none.
-- **Tests:** `tests/test_lanes_index.py`, the three `-slash` rows and `R5-url-port` of `NO_ECHO_REFUSALS`; and
-  `tests/test_lanes_index_connections.py`, `test_status_names_the_host_port_and_database_alone`.
+- **Tests:** `tests/test_lanes_index.py`, the three `-slash` rows, `R5-url-slash-query` and `R5-url-port` of
+  `NO_ECHO_REFUSALS`; and `tests/test_lanes_index_connections.py`, `test_status_names_the_host_port_and_database_alone` and
+  `test_status_brackets_an_ipv6_host`.
 - **Whose:** proposed from the review of P10 (opensoft/openRepoTools-code#89), as built in the draft
-  opensoft/openRepoTools-code#125 at `98cd439e`. No lane has ruled on it, and no word of it is Brett's.
-- **Source:** Y:3812–3818; config.md section 4; `lanes-index`:373 (`pg_env_where`) and :381 (`pg_url_env`) at
-  `98cd439e`.
+  opensoft/openRepoTools-code#125 at `259fd011`. Lane 3 reviewed it, and added the query and the manual's and
+  the release notes' words (opensoft/openRepoTools-code#89 8276458745). No word of it is Brett's.
+- **Source:** Y:3812–3818; config.md section 4; `lanes-index`:373 (`pg_env_where`) and :384 (`pg_url_env`) at
+  `259fd011`.
