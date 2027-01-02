@@ -1230,7 +1230,7 @@ CREATE TABLE object_holds (                    -- each lane's LAST line per obje
   utc_ts        timestamptz,
   file          text    COLLATE "C" NOT NULL,
   ordinal       integer NOT NULL,
-  superseded_by text,                          -- another lane whose last line on it is TAKEOVER
+  superseded_by text,                          -- the lane whose TAKEOVER displaced it (commit_write, 7)
   spellings     text[],                        -- D19, a live claim's: as typed, canonical key, the writer's aliases
   exempt        boolean NOT NULL DEFAULT false, -- set only by an import, on a pair already at C
   seq           bigint  NOT NULL REFERENCES journal (seq),
@@ -1408,7 +1408,7 @@ END $f$;
 - The journal carries the commit's `author`, so every renderer makes the same commit with "the journal's fixed author, committer and dates" (`proposal.md:327-329`), and `utc` in whole seconds (`:665-674`; `r3b/REPORT.md:85-91`).
 - `base_seq` references `journal (seq)` and is UNIQUE, so the journal is one chain with no gap.
 - `object_holds.exempt` replaces R3a's `post_cutover` in `one_live_claim`: a new claim over a live imported claim is caught too, and only a pair already at C is exempt. At `527f3c7` there is none, since #198's pair is `OPENED` and `CLAIMED` (`r3a/REPORT.md:79-80`). The index covers `CLAIMED` and `TAKEOVER` only, as R3a's inference about `OPENED` requires (`r3a/REPORT.md:409`); `claim` refuses over any open holder (`code/lanes-edit.sh:16527`) and takes over only a stale `CLAIMED` (`:16578`).
-- **Order-blind supersession, kept at parity.** Under #160's rule, which ignores order, a new `CLAIMED` after another lane's `TAKEOVER` on the same object is born superseded, so neither `one_live_claim` nor D19 refuses it; `claim`'s own check does, as in files mode. A stricter SQL rule would answer differently from the files and break the agreement tests on imported history, so the schema keeps parity.
+- **Supersession, at parity with `superseded_by()` (ERR-61).** A lane's state on an object is its own last line on it, and what another lane's `TAKEOVER` displaces is `code/lanes-edit.sh`'s rule (opensoft/openRepoTools#74). A `TAKEOVER` is displaced only by another lane's `TAKEOVER` that names it (`← lane:<x>`), so a chain resolves to its last taker; any other verb is displaced by any other lane's `TAKEOVER`. For a `CLAIMED` the rule still ignores order: a new one after another lane's `TAKEOVER` on the same object is born superseded, so neither `one_live_claim` nor D19 refuses it; `claim`'s own check does, as in files mode. A stricter SQL rule would answer differently from the files and break the agreement tests on imported history, so the schema keeps parity there. On primary it goes past the files in two cases, each of which the files report as two holders (lane 3's ruling (a), opensoft/openRepoTools-code#89 8276458745). Of two `TAKEOVER`s that name each other, which no file order can settle, the later write holds, by the lines' `seq`. And a second `TAKEOVER` that does not name the lane whose `TAKEOVER` stands, one that names nobody included, is refused with LR005 (`one-live-claim`): a `write`'s, and a `stray-import`'s too, since only an `import` is exempt. An `import` gives both lines one `seq`, so both hold, as in the files, and it marks them `exempt`.
 - `register_lines.slot_kind` makes each close match its own kind, as Q17 (B) has it: `HOLD RELEASED`, `HOLD WITHDRAWN` and `HOLD EXPIRED` close a `HOLD`; `LANDED` closes its own lane's `LANDING`, and `LANDING EXPIRED`, F13's release, adopted by Brett on 2026-11-08 (#165 6721583757), which a lane writes only on his word, closes the holder's `LANDING` once more than Rule 6's 30 minutes have passed on the database's clock (`for_lane` names the holder, who may be the writer); `(refresh)`, `(run id)`, `QUEUED-HOLD` and `LANDING WITHDRAWN` take and close nothing (`proposal.md:1736-1743`).
 - **A `LANDING EXPIRED` line's fields (F13).** The one classifier reads its kind with the em dash or the hyphen, as it reads the other kinds; its holder, `for_lane`, from the line's first `for lane <name>`, cut as a `lane <name>` is cut; and its `lane`, PR, repository, UTC and session as for any slot line, each by its first match (`parse_register_line`, `code/lanes-index:683-713`), so `lane` is the writer, whose `lane <name>` comes first. The CHECKs above need the holder, the PR and the repository's key for this kind, so a line in its shape from which any of the three cannot be read is a line of no kind, with no slot role: it takes and releases nothing, and an import loads it as text instead of failing on it.
 - `doc_lines.kind` is dropped: it decided nothing, and the structured layer types each line. R3a's `exists` is `present`, because `EXISTS` is an SQL keyword.
@@ -1465,7 +1465,7 @@ SELECT v_seq, nullif(v_head, -1), p_write_id, e.*, p_entry -> 'act' ->> 'id'  --
 Steps 6 to 9 are §1.3.1's SQL:
 
 6. **The edits:** `journal_edits` as sent, then applied in `ord` order: `create`, `append`, `replace` and `delete` (each checking `old_sha256`, the sha256 of the line's UTF-8 text, at its `line_no`), `rename` and `remove`. A delete shifts the later lines, and their `log_lines` and `object_holds` ordinals, in one `UPDATE` each, which `doc_lines_pos` and `log_lines_pos` check at the statement's end. An edit that does not apply raises LR004. So does an operator entry that edits anything but `lanes/STORE`, or nothing, and any other entry that edits `lanes/STORE` (F2, D24).
-7. **The structured rows:** each row's `raw` must equal its line's text, or LR004; they are upserted by key, each given its line's `line_id`. `superseded_by` is recomputed for every lane on each object touched, an object whose hold step 6 deleted included, stamping nothing on a row it only re-marks (#160's rule, `code/lanes-index:1013-1036`), the stored rows first, so that no transient pair of live claims trips `one_live_claim`, whose 23505 is raised again as LR005. Four rules of the register itself raise LR005 on a write on primary, and each names its rule, in its message and in a DETAIL that is one fixed token, as LR007's is (U7, lane 3's ruling, #165 6722541787): a take, `HOLD` or `LANDING`, whose UTC cannot be read, since Rule 6's 30 minutes are measured from it (U3, the same ruling; `take-no-utc`), while files mode, an import's included, loads such a line as it stands; a claim over another lane's live claim, by `one_live_claim`'s 23505 raised again (`one-live-claim`) or by `spellings` that overlap the other claim's (D19, `claim-spellings`); a `HOLD` or `LANDING` line over another lane's open taker in `main_slots` for its repository (D18, `main-held`); and a `LANDING EXPIRED` that names no open, stale `LANDING` (F13). For F13, the `LANDING` is the holder's newest one for the line's PR that the line would close in `main_slots`, and the refusal names which of three reasons holds: there is none, or it does not carry the line's `repo_key` (lane 3's ruling, #165 6710770304, point 5; `expired-none`); a close follows it, matched to it as `main_slots` matches one (`expired-closed`); or it is not more than 30 minutes old by `clock_timestamp()`, or its UTC cannot be read (`expired-young`). So a `LANDING` posted again counts from the newest, as Rule 6 reads it, and one already closed is never closed again (v3.0, v3.1). One repository spelled two ways is one repository: the two lines' `repo_key`s are equal or their `repo_spellings` overlap, as D19 compares an object's `spellings`, and `main_slots` matches a close to its take the same way.
+7. **The structured rows:** each row's `raw` must equal its line's text, or LR004; they are upserted by key, each given its line's `line_id`. `superseded_by` is recomputed for every lane on each object touched, an object whose hold step 6 deleted included, stamping nothing on a row it only re-marks (`superseded_by()`'s rule in `code/lanes-edit.sh`, opensoft/openRepoTools#74; ERR-61). The touched rows are parked first, each superseded by itself, then the incoming rows are written and the stored ones re-marked, so that no transient pair of live claims trips `one_live_claim`, whose 23505 is raised again as LR005: a pair that trips it is one the write would leave, as a second `TAKEOVER` that does not name the lane whose `TAKEOVER` stands. Four rules of the register itself raise LR005 on a write on primary, and each names its rule, in its message and in a DETAIL that is one fixed token, as LR007's is (U7, lane 3's ruling, #165 6722541787): a take, `HOLD` or `LANDING`, whose UTC cannot be read, since Rule 6's 30 minutes are measured from it (U3, the same ruling; `take-no-utc`), while files mode, an import's included, loads such a line as it stands; a claim over another lane's live claim, by `one_live_claim`'s 23505 raised again (`one-live-claim`) or by `spellings` that overlap the other claim's (D19, `claim-spellings`); a `HOLD` or `LANDING` line over another lane's open taker in `main_slots` for its repository (D18, `main-held`); and a `LANDING EXPIRED` that names no open, stale `LANDING` (F13). For F13, the `LANDING` is the holder's newest one for the line's PR that the line would close in `main_slots`, and the refusal names which of three reasons holds: there is none, or it does not carry the line's `repo_key` (lane 3's ruling, #165 6710770304, point 5; `expired-none`); a close follows it, matched to it as `main_slots` matches one (`expired-closed`); or it is not more than 30 minutes old by `clock_timestamp()`, or its UTC cannot be read (`expired-young`). So a `LANDING` posted again counts from the newest, as Rule 6 reads it, and one already closed is never closed again (v3.0, v3.1). One repository spelled two ways is one repository: the two lines' `repo_key`s are equal or their `repo_spellings` overlap, as D19 compares an object's `spellings`, and `main_slots` matches a close to its take the same way.
 8. **The proof:** every edited path has a row in the entry's `files`, and each present one's `encode(sha256(render_file(path)), 'hex')` must not be distinct from it, or LR004; then `files.sha256`, `final_newline` and `last_seq` move. The deferred foreign keys check at COMMIT.
 9. **The bound (F3):** last, just before it returns, `commit_write` raises LR008 unless `clock_timestamp()` is still before the entry's `not_after`. Every commit call carries it, the snapshot's database clock plus the call's client timer plus 2 s, and an entry without it is LR004. Once a commit call of a write was in doubt, the writer makes its one lookup before it ends with any code but 0 (D8, S1): `find_write(id, n, g, lane, verb, a)`, where `n` is the largest `not_after` its calls carried (S2), and `g`, `lane`, `verb` and `a` are the generation, lane, verb and `args_sha256` that its commit calls sent (NIT 1). The function waits until the database clock has passed `n`, then takes the head row's lock and checks the clock again under it, so the wait rests on the server's clock and not on the client's estimate. It then checks as `commit_write` does, in its order: a generation not the switch's is LR007, and an entry of this id for another lane, verb or `args_sha256` is LR007, so it finds only this write's own entry. So an orphaned attempt that had not reached the head row's lock by then can no longer commit after that lookup reports the write absent (lane 4's section, `5f26bf0a`, its ask of lane 1).
    - **Exact complements, on one clock:** step 9 commits only while `clock_timestamp() < not_after`, and `find_write` answers only where `NOT (clock_timestamp() < n)` holds under the head row's lock. An orphan that takes the lock after the lookup has released it reaches step 9 later still, so it raises LR008. One that took the lock first has ended, committed or not, before the lookup reads the journal, which it does at READ COMMITTED, after the lock.
@@ -1541,7 +1541,7 @@ All of it is one transaction, so a failure at any step leaves the journal, the l
 | `write` | `primary`, `present` | the verb's edits; `written_mode` and `mode` are `primary` |
 | `import` | `files`, `absent` | With only its root in the journal, it deletes every journal and data row (head to -1) and takes seq 0 (under `--after-loss`, D22 and `operations.md` §2.3, the baseline seq `m` that the entry names in `root_seq`: the head moves from -1 to `m`, the chain's one root sits at `m`, and a `root_seq` on a journal that is not empty is LR004), so each re-import before a confirmed cutover replaces the root (`proposal.md:1259-1261`; `switch_to_files` deletes an aborted cutover's entry); otherwise it clears the data tables and takes the next seq, so a seq never repeats in the mirror's history and a later cutover never reuses a `Register-Seq` that `main` carries. Every line is a `create` or `append` edit, so the journal alone renders any seq from the import on. It never loads `lanes/STORE`, which is not a rendered path (F2). Sets `exempt`. |
 | `cutover` (operator, D24) | `files`, `absent`; leaves `primary`, `adding` | base must be the latest import's seq; sets the switch's fields from it (`import_seq`, `import_commit`, `import_tree`) and `set_seq` to its own seq, 1, `m+1` after a re-import, or `b+1` after a restore; creates `lanes/STORE`'s lines, D21's fields: `store=primary`, `database=` the label, `import=` the commit, `lanes-tree=` the tree id and `utc=`. Its after-loss form, `lanes-index cutover --import <M> --after-loss` (`after_loss` in the entry; lane 3's F18 ruling), is this same entry at `m+1`, not a third operator entry; it also sets `database_label` from the entry and a new `generation`. After a restore, whose switch reads `primary`, `present`, it starts from there, with the head as its base, records in `restore_prior` what it replaces, for its abort, and replaces `lanes/STORE`'s lines whole (`operations.md` §2.3; lane 3's ruling, 6579459518, point 1). **N4:** an after-loss cutover with no `database_label` is LR004 in either form. One that meets the switch at `primary` is LR004 unless the entry's `database_label` `IS DISTINCT FROM` the switch's: the restore form, and either form run by mistake against the live database, which is at `primary`, `present` with its own label. Neither form can find a NULL label in the switch, whose column is NOT NULL (§1.2), a restored backup's included. After a re-import the switch is at `files` and holds the replacement's own label, which its bootstrap wrote and the entry names, so the label is not compared there. `lanes-index cutover` exits 2 with the message, writing nothing |
-| `stray-import` | `primary`, `present` | the stray commit's edits as one entry, `written_mode` `files` |
+| `stray-import` | `primary`, `present` | the stray commit's edits as one entry, `written_mode` `files`; LR005 where they hold a second `TAKEOVER` that does not name the one that stands (ERR-61) |
 | `stray-revert` | `primary`, `present` | no line edits; `journal_files` names the paths the renderer restores, never `lanes/STORE`, which is not a rendered path (F2): a `files` row for it is LR004 at step 8 (spec#17's re-review r5, its finding 10). Its rows prove the register's current truth and never change it, LR004 at step 8 otherwise (truth here is content: presence, `final_newline`, `sha256` and the rendered bytes; the loop's stamp of each named row's `files.last_seq` with the revert's seq, :2076, is provenance, which a proving revert may make: lane 1's question, #165 6886758932; lane 3's answer, #165 6886976981; lane 3's ruling, commit 31): a present row names a path in `files` whose stored `final_newline` and `sha256` equal the row's; a row with `present` false names a path not in `files`, a file the stray added, which the revert removes (step 8's fourth check refuses one for a path in `files` before the loop, whose own refusal stays as a second line of defence; spec#17's re-review r11, commit 29); and a row with `present` null is refused (spec#17's re-review r10; lane 3's ruling, commit 28). A rollback refuses to start while a divergence is recorded (F1), so a revert is never needed at `files` |
 | `rollback` (operator, D24) | `primary`, `present`; leaves `files`, `removing` | removes `lanes/STORE`; the journal's last seq, written in the transaction that sets the switch to `files`, with `set_seq` its own seq (F1); refused with LR012 **(new)** while `mirror_state` records a divergence, which it reads `FOR SHARE` under the head row's lock (S5) |
 
@@ -1632,6 +1632,7 @@ DECLARE
   v_wmode text;                                 -- written_mode and mode of the rows written
   v_holds jsonb := coalesce(p_entry -> 'object_holds', '[]');
   v_gone  text[] := '{}';                       -- case 6a: the objects whose holds step 6 deleted
+  v_marks jsonb;                                -- step 7's superseded_by for each touched hold
   v_imp   journal;
   v_prior jsonb;                                -- the restore form's: what its cutover replaces
   v_line  doc_lines;
@@ -1962,43 +1963,83 @@ SELECT v_seq, nullif(v_head, -1), p_write_id, e.*, p_entry -> 'act' ->> 'id'  --
     utc_ts = EXCLUDED.utc_ts, session = EXCLUDED.session, for_lane = EXCLUDED.for_lane,
     raw = EXCLUDED.raw, seq = EXCLUDED.seq, mode = EXCLUDED.mode,
     workstation = EXCLUDED.workstation, repo_spellings = EXCLUDED.repo_spellings;
-  -- superseded_by, #160's rule (code/lanes-index:1013-1036): a lane's state on an object is
-  -- its own last line on it, and another lane whose own last line on it is a TAKEOVER
-  -- supersedes it. The stored rows of each touched object are re-marked first, against the
-  -- incoming rows, so no transient pair of live claims trips one_live_claim. An object whose
-  -- hold step 6 deleted is touched though the entry sends no hold on it (case 6a; lane 3's
-  -- ruling, #165 6771318480). A re-mark stamps no seq or mode, so D19 never takes such a row
-  -- for this entry's own claim, and an exempt row keeps its files mode.
+  -- superseded_by, by superseded_by()'s rule in code/lanes-edit.sh (opensoft/openRepoTools#74):
+  -- a lane's state on an object is its own last line on it, and
+  --   - a TAKEOVER is displaced only by another lane's TAKEOVER that names it (`<- lane:<x>`, x
+  --     its name or, after a rename, its old one), so a chain resolves to its last taker;
+  --   - any other verb is displaced by any other lane's TAKEOVER, and the taker named is one
+  --     that nothing displaces, where there is one.
+  -- Two that name each other are read by their lines' seq, which the log files do not have: the
+  -- later write holds. At one seq, an import's, nothing says which came last, so both hold, as
+  -- in the shell. Two takers that do not name each other both hold too: a second such write is
+  -- LR005, and an import marks them exempt, since they were at C already.
+  -- An object whose hold step 6 deleted is touched though the entry sends no hold on it (case
+  -- 6a; lane 3's ruling, #165 6771318480). A re-mark stamps no seq or mode, so D19 never takes
+  -- such a row for this entry's own claim, and an exempt row keeps its files mode.
+  v_gone := v_gone || ARRAY(SELECT i.object FROM jsonb_to_recordset(v_holds) AS i(object text));
+  WITH e AS (                                   -- each lane's last line on a touched object
+    SELECT i.object, i.lane_key, i.verb, i.file, i.ordinal
+    FROM jsonb_to_recordset(v_holds) AS i(object text, lane_key text, verb text, file text,
+                                          ordinal integer)
+    UNION ALL
+    SELECT s.object, s.lane_key, s.verb, s.file, s.ordinal FROM object_holds s
+    WHERE s.object = ANY (v_gone)
+      AND NOT v_holds @> jsonb_build_array(jsonb_build_object('object', s.object,
+                                                              'lane_key', s.lane_key))),
+  t AS (                                        -- the TAKEOVERs: the lane each names, its seq
+    SELECT e.object, e.lane_key, coalesce(l.seq, -1) AS seq,
+           CASE WHEN l.ref = '←' AND l.payload LIKE 'lane:%'
+                THEN lower(substr(l.payload, 6) COLLATE "C") END AS names
+    FROM e LEFT JOIN log_lines l ON l.file = e.file AND l.ordinal = e.ordinal
+    WHERE e.verb = 'TAKEOVER'),
+  n AS (                                        -- lane_key's TAKEOVER, and one that names it
+    SELECT o.object, o.lane_key, o.seq, t.lane_key AS taker, t.seq AS taker_seq
+    FROM t JOIN t o ON o.object = t.object AND o.lane_key <> t.lane_key
+    WHERE t.names = o.lane_key
+       OR EXISTS (SELECT 1 FROM lanes a, jsonb_array_elements_text(
+                    CASE jsonb_typeof(a.aliases) WHEN 'array' THEN a.aliases ELSE '[]' END) w
+                  WHERE a.lane_key = o.lane_key AND lower(w COLLATE "C") = t.names)),
+  d AS (                                        -- the displaced ones
+    SELECT n.object, n.lane_key, min(n.taker) AS taker FROM n
+    WHERE n.taker_seq > n.seq
+       OR (n.taker_seq = n.seq AND NOT EXISTS (
+             SELECT 1 FROM n b WHERE b.object = n.object AND b.lane_key = n.taker
+                                 AND b.taker = n.lane_key))
+    GROUP BY n.object, n.lane_key),
+  h AS (                                        -- the TAKEOVERs that hold
+    SELECT t.object, min(t.lane_key) AS taker, count(*) AS live FROM t
+    WHERE NOT EXISTS (SELECT 1 FROM d WHERE d.object = t.object AND d.lane_key = t.lane_key)
+    GROUP BY t.object)
+  SELECT coalesce(jsonb_agg(jsonb_build_object('object', e.object, 'lane_key', e.lane_key,
+           'by', CASE WHEN e.verb = 'TAKEOVER' THEN d.taker
+                      ELSE coalesce(h.taker, (SELECT min(t.lane_key) FROM t
+                                              WHERE t.object = e.object)) END,
+           'shared', e.verb = 'TAKEOVER' AND d.taker IS NULL AND h.live > 1)), '[]')
+  INTO v_marks
+  FROM e LEFT JOIN d ON d.object = e.object AND d.lane_key = e.lane_key
+         LEFT JOIN h ON h.object = e.object;
+  -- The touched rows are parked first, each superseded by itself, then the incoming rows are
+  -- written and the stored ones re-marked, so no transient pair of live claims trips
+  -- one_live_claim: a pair that trips it is one the write would leave.
   BEGIN                                         -- a 23505 on one_live_claim is LR005
-  UPDATE object_holds h SET superseded_by = (
-    SELECT min(e.lane_key) FROM (
-      SELECT i.object, i.lane_key, i.verb
-      FROM jsonb_to_recordset(v_holds) AS i(object text, lane_key text, verb text)
-      UNION ALL
-      SELECT s.object, s.lane_key, s.verb FROM object_holds s
-      WHERE NOT v_holds @> jsonb_build_array(jsonb_build_object('object', s.object,
-                                                                'lane_key', s.lane_key))) e
-    WHERE e.object = h.object AND e.lane_key <> h.lane_key AND e.verb = 'TAKEOVER')
-  WHERE v_holds @> jsonb_build_array(jsonb_build_object('object', h.object))
-     OR h.object = ANY (v_gone);
+  UPDATE object_holds SET superseded_by = lane_key WHERE object = ANY (v_gone);
   INSERT INTO object_holds (object, lane_key, lane, verb, utc_ts, file, ordinal, superseded_by,
                             spellings, exempt, seq, mode)
-  SELECT x.object, x.lane_key, x.lane, x.verb, x.utc_ts, x.file, x.ordinal,
-         (SELECT min(e.lane_key) FROM (
-            SELECT i.object, i.lane_key, i.verb
-            FROM jsonb_to_recordset(v_holds) AS i(object text, lane_key text, verb text)
-            UNION ALL
-            SELECT s.object, s.lane_key, s.verb FROM object_holds s
-            WHERE NOT v_holds @> jsonb_build_array(jsonb_build_object('object', s.object,
-                                                                      'lane_key', s.lane_key))) e
-          WHERE e.object = x.object AND e.lane_key <> x.lane_key AND e.verb = 'TAKEOVER'),
-         x.spellings, v_kind = 'import' AND coalesce(x.exempt, false), v_seq, v_wmode
+  SELECT x.object, x.lane_key, x.lane, x.verb, x.utc_ts, x.file, x.ordinal, m.by,
+         x.spellings, v_kind = 'import' AND (coalesce(x.exempt, false) OR coalesce(m.shared, false)),
+         v_seq, v_wmode
   FROM jsonb_to_recordset(v_holds) AS x(object text, lane_key text, lane text, verb text,
        utc_ts timestamptz, file text, ordinal integer, spellings text[], exempt boolean)
+  LEFT JOIN jsonb_to_recordset(v_marks) AS m(object text, lane_key text, by text, shared boolean)
+    ON m.object = x.object AND m.lane_key = x.lane_key
   ON CONFLICT (object, lane_key) DO UPDATE SET lane = EXCLUDED.lane, verb = EXCLUDED.verb,
     utc_ts = EXCLUDED.utc_ts, file = EXCLUDED.file, ordinal = EXCLUDED.ordinal,
     superseded_by = EXCLUDED.superseded_by, spellings = EXCLUDED.spellings,
     exempt = EXCLUDED.exempt, seq = EXCLUDED.seq, mode = EXCLUDED.mode;
+  UPDATE object_holds s SET superseded_by = m.by
+  FROM jsonb_to_recordset(v_marks) AS m(object text, lane_key text, by text)
+  WHERE s.object = ANY (v_gone) AND s.object = m.object AND s.lane_key = m.lane_key
+    AND s.superseded_by IS DISTINCT FROM m.by;
   EXCEPTION WHEN unique_violation THEN
     GET STACKED DIAGNOSTICS v_con = CONSTRAINT_NAME, v_det = PG_EXCEPTION_DETAIL;
     IF v_con = 'one_live_claim' THEN
@@ -2276,7 +2317,7 @@ COMMIT;                                        -- then 1.4's statements after it
 
 ### 1.4 Roles, GRANTs and credentials (clause (b))
 
-Clause (b)'s three roles (`proposal.md:683-693`) are the register's three scopes. Under Brett's "Two logins each (Recommended)" (#165 6723413756), REGISTER-WRITER and READER are groups that cannot log in, and each engineer, human or AI host, logs in by two logins of their own, one a member of each (the login step, below); the indexer still logs in as itself. A fourth role owns the schema and cannot log in. The bootstrap runs this through the database owner's connection, Brett's admin service (below, "On CNPG"); each `CREATE ROLE` is guarded by a `pg_roles` check, and the bootstrap stores no secret (`proposal.md:607-611`). The `CREATE ROLE`s and the admin's GRANT come first, then migration 1, then the rest; that rest, and the GRANT, can run again.
+Clause (b)'s three roles (`proposal.md:683-693`) are the register's three scopes. Under Brett's "Two logins each (Recommended)" (#165 6723413756), REGISTER-WRITER and READER are groups that cannot log in, and each engineer, human or AI host, logs in by two logins of their own, one a member of each (the login step, below); the indexer still logs in as itself. A fourth role owns the schema and cannot log in. The bootstrap runs this through the database owner's connection, Brett's admin service (below, "On CNPG"); each `CREATE ROLE` is guarded by a `pg_roles` check, and the bootstrap stores no secret (`proposal.md:607-611`). The `CREATE ROLE`s and the admin's GRANT come first, then migration 1, then the rest; that rest, and the GRANT, can run again. `CREATE SCHEMA IF NOT EXISTS lanes_index` passes over a schema that is there, whoever owns it, so the bootstrap's first probe refuses, with 2 and before any write, one whose owner's privileges, or a relation owner's in it, `lanes_indexer` does not hold (`operations.md` §2.4; ERR-63).
 
 ```sql
 CREATE ROLE lanes_register_owner NOLOGIN;      -- owns lanes_register and its functions
@@ -2356,7 +2397,7 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity        --    end its sess
 REVOKE :"login" FROM CURRENT_USER;
 ```
 
-**What a revoked login sees** (lane 1's run). A new connection: FATAL 28000, "role … is not permitted to log in". An open session's next statement, a write or a read: 42501, "permission denied for schema lanes_register", since the schema's privileges came through the group. Its session ended: FATAL 57P01, "terminating connection due to administrator command". A login that keeps LOGIN but loses its membership cannot connect either, since CONNECT came through the group: FATAL 42501, "permission denied for database". Without step 3's grant, PostgreSQL 16 refuses the admin's `pg_terminate_backend` with 42501, and the admin may not grant itself `pg_signal_backend`. Revoking keeps the role, so its name is not reused while the server's logs still name it; a `DROP ROLE` may follow. A rotation is `ALTER ROLE … PASSWORD` with a new verifier; a session already open goes on, since a password is checked only at login (not run on the engine). A database dump holds no login, membership, verifier or floor (lane 1's run: none in a dump of both schemas). A physical backup holds them all, since they are the cluster's: in lane 1's run a `pg_basebackup` copy carried every role, verifier, membership and per-role setting unchanged, and its logins logged in with their own password files. So a CNPG point-in-time restore keeps them, and a new Cluster restored from a dump, or re-imported, gets the groups from `--roles-only` and each engineer's logins and the dump job's login from the login step again.
+**What a revoked login sees** (lane 1's run). A new connection: FATAL 28000, "role … is not permitted to log in". An open session's next statement, a write or a read: 42501, "permission denied for schema lanes_register", since the schema's privileges came through the group. That holds only once the membership is gone: PostgreSQL 16's `REVOKE` ends the admin's own grant and only warns of another grantor's, so `login revoke` reads the membership back, and one that is left is named and ends it 69, never "done" (ERR-62). Its session ended: FATAL 57P01, "terminating connection due to administrator command". A login that keeps LOGIN but loses its membership cannot connect either, since CONNECT came through the group: FATAL 42501, "permission denied for database". Without step 3's grant, PostgreSQL 16 refuses the admin's `pg_terminate_backend` with 42501, and the admin may not grant itself `pg_signal_backend`. Revoking keeps the role, so its name is not reused while the server's logs still name it; a `DROP ROLE` may follow. A rotation is `ALTER ROLE … PASSWORD` with a new verifier; a session already open goes on, since a password is checked only at login (not run on the engine). A database dump holds no login, membership, verifier or floor (lane 1's run: none in a dump of both schemas). A physical backup holds them all, since they are the cluster's: in lane 1's run a `pg_basebackup` copy carried every role, verifier, membership and per-role setting unchanged, and its logins logged in with their own password files. So a CNPG point-in-time restore keeps them, and a new Cluster restored from a dump, or re-imported, gets the groups from `--roles-only` and each engineer's logins and the dump job's login from the login step again.
 
 | Role | SQL role | Held by | Where its credential lives |
 |---|---|---|---|
@@ -2841,7 +2882,7 @@ Each committed write is one journal entry, the interface between S1 and S2:
 seq, `write_id`, the database UTC of its commit, verb, lane, workstation, the
 author identity (D15), the digest of the verb's arguments (`args_sha256`,
 F10), today's commit message exactly (`LANES(<lane>@<ws>): …` or
-`LOG(<lane>@<ws>): …`; `rename-lane`'s on primary excepted (design:3498)), the line edits across files with creates, renames and
+`LOG(<lane>@<ws>): …`; `rename-lane`'s on primary excepted (design:3539)), the line edits across files with creates, renames and
 removals, and the per-file digests after it. The mode is not on the entry:
 each line it writes records the mode in `doc_lines.written_mode`, and each
 structured row in its own `mode` (§1.2; lane 3's ruling, #165 6578020193).
@@ -3864,8 +3905,8 @@ from cloud-bench would show it.
   query parameter, is refused: `serve` exits with the stamp `config-refused`
   (SVC-4), and clients read directly. So the service never connects with a
   parameter the direct read's `-d <url>` would apply and it would not. The
-  label it may name is `where` (`:1296`) with any userinfo removed, since
-  `where` strips the scheme and the query but not a user name.
+  label it may name is `where`: the mapped host, port and database alone, with
+  no user name and no other part of the URL (ERR-65).
 - **The admin connection, too** (lane 5's change to lane 1's libpq service
   form, #165 6579523948, which lane 3 accepted): the bootstrap passes Brett's
   service to `psql` only as `PGSERVICE=<service>` in its environment, never as
@@ -5157,7 +5198,7 @@ Two lines that read HEAD's sha after the write print `register seq <n>` instead 
 
 **Which verbs reach the seam twice in one run today:** `claim` through CLAIM-LOST (`:16676–16682`) after its hook returns 7 or 9; `add-row`'s compensating commit (`:3908–3912`); the captures (`:2713–2714`, `:2396`). None can fire on primary: their triggers are the rebase hooks and dirty checkouts, the loser writes nothing (Q12(a), D18), and `commit` is refused.
 
-**The rule: one run, one journal entry.** A second reach in one run exits 2: "a second register write in one run; the first committed at seq `<s>`; nothing more was sent." No verb is split and the design names no merged message, because D5 and S2 give one entry and one mirror commit per write with its own message "exactly as today" (`rename-lane`'s on primary is the one Q13(a) names, design:3498, since its handoff is not in the entry), a merged message would invent text, a split would create a partial state between two entries, and `rename-lane`'s second act is a git commit, not an entry.
+**The rule: one run, one journal entry.** A second reach in one run exits 2: "a second register write in one run; the first committed at seq `<s>`; nothing more was sent." No verb is split and the design names no merged message, because D5 and S2 give one entry and one mirror commit per write with its own message "exactly as today" (`rename-lane`'s on primary is the one Q13(a) names, design:3539, since its handoff is not in the entry), a merged message would invent text, a split would create a partial state between two entries, and `rename-lane`'s second act is a git commit, not an entry.
 
 #### `LANDING EXPIRED`'s verb: `append-line --landing-expired` (F13)
 
@@ -6023,7 +6064,7 @@ A prototype renderer in stdlib Python, the form `lanes-index render` would take,
 
 One input remains, the git version: how `interpret-trailers` parses a message has changed between releases, and its `trailer.*` configuration moves the trailer (`trailer.where=start`, above). So `lanes-index` composes the message itself and never runs `interpret-trailers`; then no host's git version or configuration is an input. D15 at `21f0191c` still says "as `git interpret-trailers` places it" (`design.md:428–430`).
 
-**The final-trailer mechanics** (D15, `design.md:428–432`; lane 3's ask, `:3567–3569`). The render commit's message is the journal entry's message byte for byte, with `Register-Seq: <k>` in its last paragraph:
+**The final-trailer mechanics** (D15, `design.md:428–432`; lane 3's ask, `:3608–3610`). The render commit's message is the journal entry's message byte for byte, with `Register-Seq: <k>` in its last paragraph:
 - where the message has a body whose last paragraph is already a trailer block, every line `Token: value` with a token of letters, digits and `-`, the trailer is appended as that paragraph's last line;
 - otherwise (a subject alone, or a body ending in prose), one blank line and `Register-Seq: <k>` start a new last paragraph. A subject alone never counts as trailers, since git reads the first paragraph as the title;
 - the message goes to `commit-tree -F -` with no cleanup, so every renderer commits the bytes `lanes-index` composed ([L4-1]);
@@ -6034,7 +6075,7 @@ D15's "(it honours `commit.gpgSign`)" (`design.md:427`) is false for 2.43; `--no
 
 ### The routed items, answered
 
-Every item in "What lane 4's phase plan must confirm for S1" (`design.md:1823–1841`), "What lane 4's prototype must confirm" (`:1975–1982`) and lane 4's routed part (`:3547–3570`), with lane 3's asks of 6708646285. An item listed in two places has one row.
+Every item in "What lane 4's phase plan must confirm for S1" (`design.md:1823–1841`), "What lane 4's prototype must confirm" (`:1975–1982`) and lane 4's routed part (`:3588–3611`), with lane 3's asks of 6708646285. An item listed in two places has one row.
 
 | # | Item | Listed at | Answered in | Answer |
 |---|---|---|---|---|

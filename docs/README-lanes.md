@@ -4003,7 +4003,7 @@ One versioned schema (`schema_version`); every row carries its `provenance`
 | `lane_aliases` | alias-table line | `old_name`, `new_name`, UTC |
 | `transcript_pointers` | pointer | a row's session-cell ids and each `transcript` a `PAUSED` names, with its `agent` — pointers only |
 | `source_files` | file of the source | kind, blob, line counts — what the read flags need to answer as `origin` would |
-| `holds` (a VIEW) | open hold | `holders_of`'s answer, which is `who`'s: per lane (case-insensitively), its last line on each object **in file order**, never by UTC, where its verb is open — and not while another lane's own last line there is a `TAKEOVER`. **Not yet where one `TAKEOVER` displaced another**: `holders_of` displaces a `TAKEOVER` only by one that names its lane (`← lane:<x>`, opensoft/openRepoTools#74), and this view still reads any other lane's `TAKEOVER` as displacing it, so for a chain of takeovers it holds no row where `who` names the last link, and for two takers neither naming the other no row where `who` names both. The object is keyed AS WRITTEN: a line naming a repository by a spelling `lanes/repos.tsv` has since renamed (R20) is its own key here, where `who` folds its argument into the canonical one. Computed, never stored |
+| `holds` (a VIEW) | open hold | `holders_of`'s answer, which is `who`'s: per lane (case-insensitively), its last line on each object **in file order**, never by UTC, where its verb is open — and not while another lane's own last line there is a `TAKEOVER`. **Not yet where one `TAKEOVER` displaced another**: `holders_of` displaces a `TAKEOVER` only by one that names its lane (`← lane:<x>`, opensoft/openRepoTools#74), and this view still reads any other lane's `TAKEOVER` as displacing it, so for a chain of takeovers it holds no row where `who` names the last link, and for two takers neither naming the other no row where `who` names both. The SQL register's own `holds` has no such gap: a chain resolves to its last taker there too. The object is keyed AS WRITTEN: a line naming a repository by a spelling `lanes/repos.tsv` has since renamed (R20) is its own key here, where `who` folds its argument into the canonical one. Computed, never stored |
 | `provenance` | source | the indexed commit (or generation), UTC, schema version |
 
 **Created empty and written by nothing here**: `swap_states` and
@@ -4523,10 +4523,10 @@ held-by=<seq><TAB><path><TAB><the holder's line>
 
 A script that tests `claim`'s 7 for "I lost" must read a 2 from `claim` on
 primary as that refusal and take the holder's line from what is printed. Exit 7
-is still the lifecycle and restart fences'. The same refusal ends a claim whose
-spelling of the object meets another lane's live claim through any alias
-(`LR005`, `claim-spellings`), so that no claim rests on one writer's
-`repos.tsv` alone.
+is still the lifecycle and restart fences'. The same refusal ends a second
+`TAKEOVER` that does not name the lane whose `TAKEOVER` of the object stands, and
+a claim whose spelling of the object meets another lane's live claim through any
+alias (`LR005`, `claim-spellings`): no claim rests on one writer's `repos.tsv`.
 
 **The later `HOLD` or `LANDING` writer exits 2 too.** Amendment 10's `HOLD` and
 Rule 6's `LANDING` on one repository's `main` are ordered by commit sequence:
@@ -4637,6 +4637,10 @@ check then refuses that write with 69. Rewrite the line as a URL. A URL that
 carries a password in any spelling, or a query parameter other than `sslmode`,
 `sslrootcert`, `sslcert`, `sslkey`, `target_session_attrs` and
 `connect_timeout`, is refused the same way, and `connect_timeout` is at least 2.
+So is a port that is not a number, or an `@` after the host, in the database or
+in a parameter's value: a password with a `/` in it reads as one of those. Write
+an `@` that belongs there as `%40`. `lanes-index status` names the host, the port
+and the database alone, and no user.
 
 **The exit table has the new rows.** "Exit codes", under "The object log
 (Amendment 7)", is the one table of every code, and it takes feature 007's:
@@ -5179,10 +5183,11 @@ lanes-index bootstrap --admin-service '<service>' --label '<name>' --repository 
   password, an admin that may not create roles or schemas or does not own the
   database, a schema newer than this build's, a role that holds a privilege
   outside its scope, an existing `lanes_indexer` that cannot log in, before any
-  write and under `--roles-only` too, `store=sqlite`, or stdout that is not a
-  terminal without `--no-passwords`; 69 where the admin connection fails or the
-  database refuses a step, a migration's lock wait among them, which is run
-  again; 64 for usage.
+  write and under `--roles-only` too, an existing `lanes_index` whose owner's
+  privileges, or a relation owner's in it, `lanes_indexer` does not hold, before
+  any write, `store=sqlite`, or stdout that is not a terminal without
+  `--no-passwords`; 69 where the admin connection fails or the database refuses
+  a step, a migration's lock wait among them, which is run again; 64 for usage.
 - **`--roles-only`,** for the disaster path, makes only what a database dump
   does not carry: the roles, the admin's membership in the owner and the
   indexer, and three database-level statements, `REVOKE ALL ON DATABASE … FROM
@@ -5220,6 +5225,7 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   **`rotate --dump-job`** rotates the dump job's password alone.
 - **`revoke <engineer>`,** for each of the two logins in turn: `NOLOGIN`, then
   its membership revoked, then its sessions ended, each step's result printed.
+  A membership another role granted stays and is named, and the command exits 69.
   A revoked login's new connection is refused (FATAL 28000), an open session's
   next statement is refused (42501), and an ended session gets FATAL 57P01. A
   write of that engineer's that the revoke cuts mid-commit is in doubt; its own
@@ -5228,7 +5234,8 @@ lanes-index login revoke <engineer> --admin-service '<service>'
   `^[a-z][a-z0-9_]{0,40}$`, an argument that carries a connection string or a
   password, an existing login that was revoked (either form of `add` refuses it
   and writes nothing), or, for `add` and `rotate`, stdout that is not a
-  terminal; 69 where the admin connection fails or the database refuses a step;
+  terminal; 69 where the admin connection fails, the database refuses a step, or
+  a revoked login kept its membership;
   64 for usage, `rotate` with neither an engineer nor `--dump-job`, or with
   both, and `revoke` with `--dump-job` or with no engineer, among it. The dump
   job's login is rotated, never revoked, by this command.
